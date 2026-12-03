@@ -25,7 +25,8 @@ const MAX_API_STEPS: usize = 24;
 const MAX_API_RESPONSE_BYTES: usize = 8 << 20;
 const MAX_HTTP_HEADER_LINE: usize = 64 * 1024;
 const MAX_HTTP_CHUNK_LINE: usize = 256;
-const API_TIMEOUT: Duration = Duration::from_secs(120);
+// Reasoning models (DeepSeek Pro and similar) can think for minutes on one call: keep this long.
+const API_TIMEOUT: Duration = Duration::from_secs(600);
 const CANCEL_POLL: Duration = Duration::from_millis(25);
 const DRAIN_AFTER_EXIT_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -1680,7 +1681,8 @@ fn escape_curl_config_value(value: &str) -> String {
 fn http_post_curl(url: &str, bearer: Option<&str>, body: &Value, cancel: &AtomicBool, shutdown: &AtomicBool) -> Result<(u16, Value), String> {
     let payload = serde_json::to_vec(body).map_err(|e| e.to_string())?;
     let mut cmd = Command::new("curl");
-    cmd.args(["-sS", "--max-time", "120", "-X", "POST", "-H", "Content-Type: application/json"]);
+    let max_time = API_TIMEOUT.as_secs().to_string();
+    cmd.args(["-sS", "--max-time", max_time.as_str(), "-X", "POST", "-H", "Content-Type: application/json"]);
 
     let (stdin_bytes, _payload_guard) = if let Some(key) = bearer {
         validate_bearer_header(key)?;
