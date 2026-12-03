@@ -725,10 +725,20 @@ fn serve_sse(mut writer: TcpStream, shared: &ServerShared, cors: Option<&str>) {
     }
 }
 
+/// The public health answer: `ok`, the crate version, and the commit the binary was built from
+/// (`SOLIDCRAFT_BUILD_COMMIT` at compile time; `"unknown"` for local builds).
+fn health_json() -> Value {
+    json!({
+        "ok": true,
+        "version": env!("CARGO_PKG_VERSION"),
+        "commit": option_env!("SOLIDCRAFT_BUILD_COMMIT").unwrap_or("unknown"),
+    })
+}
+
 fn dispatch_request(head: &http::RequestHead, body: Vec<u8>, writer: &mut TcpStream, shared: &ServerShared, meta: ResponseMeta) -> bool {
     match (head.method.as_str(), head.path.as_str()) {
         ("GET", "/") => write_bytes(writer, 200, "OK", "text/html; charset=utf-8", viewer::INDEX_HTML.as_bytes(), &meta).is_ok(),
-        ("GET", "/api/v1/health") => write_json(writer, 200, "OK", &json!({"ok": true}), &meta).is_ok(),
+        ("GET", "/api/v1/health") => write_json(writer, 200, "OK", &health_json(), &meta).is_ok(),
         ("GET", "/api/v1/state") => {
             let agent = shared.agent.status_json();
             match shared.engine.state(shared.auth.enabled, agent) {

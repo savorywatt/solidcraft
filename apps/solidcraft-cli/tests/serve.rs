@@ -360,7 +360,10 @@ fn serve_auth_health_viewer_and_cors_origin_checks() {
 
     let health = http_get(addr, "/api/v1/health", None, &[]);
     assert_eq!(health.status, 200);
-    assert_eq!(health.json(), json!({"ok": true}));
+    let health_body = health.json();
+    assert_eq!(health_body["ok"], json!(true));
+    assert!(health_body["version"].is_string());
+    assert!(health_body["commit"].is_string());
 
     // Protected endpoints require Bearer token.
     for path in [
