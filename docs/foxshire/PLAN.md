@@ -42,11 +42,11 @@ At the start of every session:
 |---|---|---|---|
 | D1 | Where simple-cad goes | (a) `simplecad.foxshirelabs.com`, kept running (b) retired | **(a)**: it is the rollback, and the reference for G6 |
 | D2 | Build host | (a) hetzner: **38 GB disk, has filled before** (b) komodo-node (c) a new cloud builder VM with ≥ 32 GB RAM and 100 GB disk | **(c)**, or (b) if it has disk to spare. Upstream: `ui-egui` reaches **15.6 GB in one rustc**, and a cold wasm build takes about **55 min on 2 vCPU** |
-| D3 | Who can reach cad.foxshirelabs.com | (a) Cloudflare Access (email OTP) (b) foxauth (c) the serve bearer token only | **(a)**. `serve` is **one shared session**, so it must not be public |
+| D3 | Who can reach cad.foxshirelabs.com | (a) **Authentik**, already live at `auth.foxshirelabs.com` (b) Cloudflare Access (c) the serve bearer token only | **(a)**. `serve` is **one shared session**, so it must not be public |
 | D4 | Model | the existing litellm `cad` aliases (qwen3.6 → deepseek) | **litellm-proxy-public** with a new key restricted to its own models |
 | D5 | Where the simple-cad "brain" lives | (a) Rust, inside the agent runner of `serve` (b) the Python loop as a sidecar driving `/mcp` | **(a)**, done incrementally: thin viewer chat already talks to it over SSE, it can go upstream, and there is no second runtime. Revisit after the G6.1 spike |
 
-- [x] G0.1 Answered 2026-12-02. **D1 retire simple-cad** (archive its data first; no rollback to it). **D2 komodo-node.** **D3 Cloudflare Access.** **D4 litellm** (default). **D5 Rust, inside serve.**
+- [x] G0.1 Answered 2026-12-02. **D1 retire simple-cad** (archive its data first; no rollback to it). **D2 komodo-node.** **D3 Authentik** (Ross, 2026-12-03; the cluster's shared IdP, see `../cluster/docs/superpowers/specs/2026-10-03-shared-auth-platform-design.md`). **D4 litellm** (default). **D5 Rust, inside serve.**
 - [ ] G0.2 Local disk: **this workstation's `/` is at 99% (16 GB free)**. Never build SolidCraft locally until there is ≥ 60 GB free. Do all builds on the build host
 
 ## G1: A clean branch and both remotes
@@ -82,6 +82,10 @@ Builds use the pattern that already works for simple-cad (`scripts/ci/deploy-app
 
 - [ ] G3.1 Komodo stack `solidcraft` on the chosen host: `serve --dir /designs --listen 0.0.0.0:8787`, the token from a Komodo secret variable (never on the command line or in a stack file with backslash escapes), and a named designs volume
 - [ ] G3.2 Bring it up first at a staging hostname, `solidcraft.foxshirelabs.com`, behind D3 auth. Smoke it: health, scene, snapshot, and a chat turn
+- [ ] G3.2a Authentik gate: a **Proxy Provider in forward-auth mode** plus an Application `solidcraft`, bound to an Authentik group (`cad-users`), on the embedded outpost. Wire it with `forward_auth` in the Caddy ingress, if cad.* routes through it. The live config is the `CADDYFILE_B64` blob in `stacks/komodo-node.toml`, not `config/ingress/Caddyfile`. If cad.* doesn't route through Caddy, run a standalone Authentik proxy outpost container in front of `serve`.
+  - **SSE and streaming must pass through:** `/api/v1/events` and `/mcp` must not be buffered or time out (long model calls).
+  - **Agents on the tailnet** reach `/mcp` directly with the serve bearer token, bypassing the browser gate.
+  - Test it: a logged-out request gets a 302 to auth.foxshirelabs.com; a logged-in browser can open the page and run a chat turn.
 - [ ] G3.3 Retire simple-cad (D1):
   - Archive `/data/simplecad.db` and the MinIO bucket to the NAS, and record the path.
   - Then *stop* the Komodo `simple-cad` stack. Don't delete it: keep the stack definition and volumes for 30 days.
