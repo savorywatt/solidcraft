@@ -33,4 +33,4 @@ VOLUME /designs
 ENV SC_LISTEN=127.0.0.1:8787
 HEALTHCHECK --interval=30s --timeout=5s CMD curl -fsS http://${SC_LISTEN}/api/v1/health || exit 1
 # Loopback + --no-token: only the host's Caddy (network_mode host) reaches it, and Caddy gates with Authentik.
-ENTRYPOINT ["/bin/sh", "-c", "exec solidcraft-cli serve --listen \"$SC_LISTEN\" --no-token --dir /designs ${SC_API_URL:+--api-url \"$SC_API_URL\" --api-model \"$SC_API_MODEL\" --api-key-env \"$SC_API_KEY_ENV\"} --approval auto \"$@\"", "--"]
+ENTRYPOINT ["/bin/sh", "-c", "exec solidcraft-cli serve --listen \"$SC_LISTEN\" --no-token --dir /designs ${SC_API_URL:+--api-url \"$SC_API_URL\" --api-model \"$SC_API_MODEL\" --api-key-env \"$SC_API_KEY_ENV\"} ${SC_ALLOW_ORIGIN:+--allow-origin \"$SC_ALLOW_ORIGIN\"} --approval auto \"$@\"", "--"]
