@@ -46,7 +46,7 @@ At the start of every session:
 | D4 | Model | the existing litellm `cad` aliases (qwen3.6 → deepseek) | **litellm-proxy-public** with a new key restricted to its own models |
 | D5 | Where the simple-cad "brain" lives | (a) Rust, inside the agent runner of `serve` (b) the Python loop as a sidecar driving `/mcp` | **(a)**, done incrementally: thin viewer chat already talks to it over SSE, it can go upstream, and there is no second runtime. Revisit after the G6.1 spike |
 
-- [x] G0.1 Answered 2026-12-02. **D1 retire simple-cad** (archive its data first; no rollback to it). **D2 komodo-node.** **D3 Authentik** (Ross, 2026-12-03; the cluster's shared IdP, see `../cluster/docs/superpowers/specs/2026-10-03-shared-auth-platform-design.md`). **D4 litellm** (default). **D5 Rust, inside serve.**
+- [x] G0.1 Answered 2026-12-02. **D1 retire simple-cad** (archive its data first; no rollback to it). **D2 komodo-node.** **D3 Authentik** (Ross, 2026-12-03; the cluster's shared IdP, see `../cluster/docs/superpowers/specs/2026-10-03-shared-auth-platform-design.md`). **D4 OpenRouter directly:** the Komodo secret `OPENROUTER_API_KEY`, injected into the stack env (never on a command line), with a DeepSeek Pro model. Check the exact model id against `openrouter.ai/api/v1/models`. Mind the $5/day cap. **D5 Rust, inside serve.**
 - [ ] G0.2 Local disk: **this workstation's `/` is at 99% (16 GB free)**. Never build SolidCraft locally until there is ≥ 60 GB free. Do all builds on the build host
 
 ## G1: A clean branch and both remotes
@@ -98,7 +98,7 @@ Builds use the pattern that already works for simple-cad (`scripts/ci/deploy-app
 
 ## G4: An agent-editing MVP (what #25041 already gives us)
 
-- [ ] G4.1 Run `serve` against litellm (`--api-url` pointing at the proxy, `--api-model` set to the cad alias). Qwen needs `reasoning_effort: none`
+- [ ] G4.1 Run `serve` with `--api-url https://openrouter.ai/api/v1` and `--api-model` set to the DeepSeek Pro id. The key comes from env, from the Komodo secret `OPENROUTER_API_KEY`
 - [ ] G4.2 Pass AC3 with the stock agent. Record the baseline: how many turns, time, and failures
 - [ ] G4.3 The user's selection rides into chat: check that the viewer sends the selected face's name, point and normal (AC4). If it doesn't, add it
 - [ ] G4.4 A Stop button that cancels the turn (the PR has turn cancellation; check it in the UI)
