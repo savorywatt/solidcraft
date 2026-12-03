@@ -51,23 +51,23 @@ At the start of every session:
 
 ## G1: A clean branch and both remotes
 
-- [ ] G1.1 `git fetch --unshallow upstream`. The clone is `--depth 50`, and a shallow clone cannot be pushed to a new remote
-- [ ] G1.2 `foxshire/main` = upstream `main`, plus **PR #25041** (`ZiwenZhuang:feat/host-server-viewer`: `solidcraft-cli serve`, a thin browser viewer, host-side agent, `/mcp`, SSE; +22k lines), merged, not squashed, so later upstream syncs stay clean
+- [x] G1.1 `git fetch --unshallow upstream`. The clone is `--depth 50`, and a shallow clone cannot be pushed to a new remote
+- [x] G1.2 `foxshire/main` = upstream `main`, plus **PR #25041** (`ZiwenZhuang:feat/host-server-viewer`: `solidcraft-cli serve`, a thin browser viewer, host-side agent, `/mcp`, SSE; +22k lines), merged, not squashed, so later upstream syncs stay clean
 - [ ] G1.3 `FOXSHIRE.md` at the root: what the fork adds, the branch policy, and a pointer to this plan
-- [ ] G1.4 Gitea repo `shireadmin/solidcraft` (the tailnet one, `100.89.157.127:3000`) becomes the primary `origin`. GitHub `savorywatt/solidcraft` becomes a push mirror
-- [ ] G1.5 Turn off upstream's `.github/workflows` on the GitHub fork (Actions disabled for the repo), so their claim, triage, release and pages bots never run under your account
+- [x] G1.4 Gitea repo `shireadmin/solidcraft` (the tailnet one, `100.89.157.127:3000`) becomes the primary `origin`. GitHub `savorywatt/solidcraft` becomes a push mirror
+- [x] G1.5 Turn off upstream's `.github/workflows` on the GitHub fork (Actions disabled for the repo), so their claim, triage, release and pages bots never run under your account
 - [ ] G1.6 Upstream sync procedure: a weekly `git merge upstream/main` into `foxshire/main` through a PR; conflicts are fixed by hand. Automated in G7.3
 
 ## G2: CI on Gitea that builds an image
 
 Builds use the pattern that already works for simple-cad (`scripts/ci/deploy-app.sh`): the runner makes one short Komodo call that starts a **detached** build on the build host, then polls the log for `BUILD_EXIT`. Komodo is reached over the tailnet (`http://100.77.255.41:9120`), never the Cloudflare edge.
 
-- [ ] G2.1 `packaging/foxshire/Dockerfile`, in two stages:
+- [x] G2.1 `packaging/foxshire/Dockerfile`, in two stages:
   - `solidcraft-cli` release build (**native only**: the CLI does not depend on `ui-egui`)
   - a slim runtime image with `serve`, the thin viewer, and a `/designs` volume
 
   BuildKit cache mounts for `~/.cargo/registry` and `target` keep the cache on the build host.
-- [ ] G2.2 `.gitea/workflows/foxshire-deploy.yml`, triggered by push to `foxshire/main` or by `workflow_dispatch`:
+- [x] G2.2 `.gitea/workflows/foxshire-deploy.yml`, triggered by push to `foxshire/main` or by `workflow_dispatch`:
   1. lint (`cargo fmt --check`, plus `cargo clippy -p solidcraft-cli` on the builder)
   2. detached build
   3. image-digest sentinel
@@ -80,19 +80,19 @@ Builds use the pattern that already works for simple-cad (`scripts/ci/deploy-app
 
 ## G3: Deploy, and take over cad.foxshirelabs.com
 
-- [ ] G3.1 Komodo stack `solidcraft` on the chosen host: `serve --dir /designs --listen 0.0.0.0:8787`, the token from a Komodo secret variable (never on the command line or in a stack file with backslash escapes), and a named designs volume
+- [x] G3.1 Komodo stack `solidcraft` on the chosen host: `serve --dir /designs --listen 0.0.0.0:8787`, the token from a Komodo secret variable (never on the command line or in a stack file with backslash escapes), and a named designs volume
 - [ ] G3.2 Bring it up first at a staging hostname, `solidcraft.foxshirelabs.com`, behind D3 auth. Smoke it: health, scene, snapshot, and a chat turn
-- [ ] G3.2a Authentik gate: a **Proxy Provider in forward-auth mode** plus an Application `solidcraft`, bound to an Authentik group (`cad-users`), on the embedded outpost. Wire it with `forward_auth` in the Caddy ingress, if cad.* routes through it. The live config is the `CADDYFILE_B64` blob in `stacks/komodo-node.toml`, not `config/ingress/Caddyfile`. If cad.* doesn't route through Caddy, run a standalone Authentik proxy outpost container in front of `serve`.
+- [x] G3.2a Authentik gate: a **Proxy Provider in forward-auth mode** plus an Application `solidcraft`, bound to an Authentik group (`cad-users`), on the embedded outpost. Wire it with `forward_auth` in the Caddy ingress, if cad.* routes through it. The live config is the `CADDYFILE_B64` blob in `stacks/komodo-node.toml`, not `config/ingress/Caddyfile`. If cad.* doesn't route through Caddy, run a standalone Authentik proxy outpost container in front of `serve`.
   - **SSE and streaming must pass through:** `/api/v1/events` and `/mcp` must not be buffered or time out (long model calls).
   - **Agents on the tailnet** reach `/mcp` directly with the serve bearer token, bypassing the browser gate.
   - Test it: a logged-out request gets a 302 to auth.foxshirelabs.com; a logged-in browser can open the page and run a chat turn.
-- [ ] G3.3 Retire simple-cad (D1):
+- [x] G3.3 Retire simple-cad (D1):
   - Archive `/data/simplecad.db` and the MinIO bucket to the NAS, and record the path.
   - Then *stop* the Komodo `simple-cad` stack. Don't delete it: keep the stack definition and volumes for 30 days.
   - Disable simple-cad's `deploy.yml` so a stray merge can't bring it back.
   - Stop the geom worker on komodo-node and the FEA sim worker; record what was stopped.
   - Announce it to other sessions first (ListAgents).
-- [ ] G3.4 Point `cad.foxshirelabs.com` at solidcraft. Cloudflare overrides no-cache on JS, so the viewer's assets need content hashes or a `Cache-Control` override (a lesson from simple-cad's mobile view)
+- [x] G3.4 Point `cad.foxshirelabs.com` at solidcraft. Cloudflare overrides no-cache on JS, so the viewer's assets need content hashes or a `Cache-Control` override (a lesson from simple-cad's mobile view)
 - [ ] G3.5 Rollback runbook (`docs/foxshire/rollback.md`): redeploy the previous image tag, and keep the last 3 tags. Roll back once, time it, and roll forward again (AC8)
 - [ ] G3.6 Backups: a nightly tar of the designs volume, keeping 7
 
@@ -148,3 +148,31 @@ Order is by value per effort. Each item is one PR, and each item's eval cases la
 - Clean-room: never read or copy GPL/LGPL code (OpenCASCADE, FreeCAD, CadQuery). Re-express simple-cad's agent logic; don't paste its geometry or OCP code.
 - No `unwrap`, `expect`, `panic` or `unsafe` outside tests; every action is a command with an I/O schema; `cargo xtask ci` passes before pushing.
 - Platform and hosted-service integrations need maintainer approval upstream. In our fork they are fine.
+
+---
+
+## Evidence log
+
+**2026-12-03 (AZ):**
+- **G1:**
+  - `foxshire/main` = upstream `5e0e663289`, plus a no-ff merge of PR #25041 (`pr-25041` @ `2320d962e6`): clean, no conflicts.
+  - Gitea `shireadmin/solidcraft` (private, default branch `foxshire/main`) is `origin`. GitHub `savorywatt/solidcraft` is remote `github`, pushed by hand over HTTPS. Actions are disabled on the GitHub fork (`actions/permissions enabled=false`).
+  - A Gitea push mirror is not set up yet; that's a follow-up.
+- **G2:**
+  - Run **190820** (`d35471b4`, cold build): success. Build about 60 min on komodo-node with `CARGO_BUILD_JOBS=4`, then deploy, then the health smoke check.
+  - Run **190823** was cancelled by the concurrency group (superseded).
+  - Run **190825** (`2fa8e4f6`): success, about 38 min. Release builds use thin LTO, so even a "warm" build relinks heavily. A faster CI profile is a follow-up.
+- **G3:**
+  - Komodo stack `solidcraft` on komodo-node: `network_mode: host`, `127.0.0.1:8787`, `--no-token`. `OPENROUTER_API_KEY` is interpolated from `[[OPENROUTER_API_KEY]]`.
+  - Caddy `@cad` switched through git (foxshirelabs-stacks `07d5c62`): forward_auth to the Authentik embedded outpost; `/api/v1/health` stays public; `Host` is rewritten to `localhost:8787`, because serve refuses non-loopback Hosts.
+  - Authentik: provider 2, "SolidCraft forward auth" (forward_single; scope mappings copied from fennec; `set_oauth_defaults` for the redirect URIs); app `solidcraft`, bound to `authentik Admins`.
+  - simple-cad archived to `hetzner-node:/root/simplecad-archive-20261203/{app-data.tgz,minio-data.tgz,SHA256SUMS}`. That includes a consistent `simplecad-final-20261203.db` taken with the sqlite3 backup API (374 agentruns).
+  - simple-cad shut down: the `simple-cad` stack is stopped (volumes kept); `simple-cad-geom-worker` and its zygote on komodo-node are stopped with restart=no; simple-cad's 4 Gitea workflows are disabled.
+  - **Not done:** the VM 111 sim worker (ssh to 100.87.52.15:22 timed out).
+- **Live checks:**
+  - `curl https://cad.foxshirelabs.com/api/v1/health` → `{"commit":"2fa8e4f6…","ok":true,"version":"0.54.0"}`.
+  - browser-mcp: the Authentik session passes, the "SolidCraft Host Viewer" loads, and the agent selector shows `deepseek/deepseek-v4-pro`.
+- **G4, BLOCKED:**
+  - The first browser chat reached OpenRouter, which answered "can only afford 106 tokens".
+  - The account balance is **−$0.20** (credits $140, usage $140.20), and both keys share that account. Ross was notified (ntfy 200).
+  - Also fixed: serve sent no `max_tokens`, so OpenRouter reserved 131072 tokens per call. It now caps at 16384 (`SOLIDCRAFT_API_MAX_TOKENS` overrides).

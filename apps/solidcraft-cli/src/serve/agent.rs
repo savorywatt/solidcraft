@@ -26,6 +26,15 @@ const MAX_API_RESPONSE_BYTES: usize = 8 << 20;
 const MAX_HTTP_HEADER_LINE: usize = 64 * 1024;
 const MAX_HTTP_CHUNK_LINE: usize = 256;
 // Reasoning models (DeepSeek Pro and similar) can think for minutes on one call: keep this long.
+/// Reply cap sent as `max_tokens`. Without it, metered gateways (OpenRouter) assume the model's full output
+/// window (131072 for DeepSeek V4) and reserve credit for all of it on every call.
+const DEFAULT_API_MAX_TOKENS: u32 = 16384;
+
+/// `SOLIDCRAFT_API_MAX_TOKENS` overrides the reply cap; anything unparsable or zero keeps the default.
+fn api_max_tokens() -> u32 {
+    std::env::var("SOLIDCRAFT_API_MAX_TOKENS").ok().and_then(|v| v.trim().parse::<u32>().ok()).filter(|n| *n > 0).unwrap_or(DEFAULT_API_MAX_TOKENS)
+}
+
 const API_TIMEOUT: Duration = Duration::from_secs(600);
 const CANCEL_POLL: Duration = Duration::from_millis(25);
 const DRAIN_AFTER_EXIT_TIMEOUT: Duration = Duration::from_secs(2);
@@ -990,6 +999,7 @@ impl AgentHandle {
                 "model": model,
                 "messages": messages,
                 "tools": openai_tools,
+                "max_tokens": api_max_tokens(),
             });
 
             let (status, resp_json) = http_post_json(&endpoint, api_key.as_deref(), &body, cancel, &self.shutdown)?;
