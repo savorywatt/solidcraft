@@ -197,3 +197,14 @@ Order is by value per effort. Each item is one PR, and each item's eval cases la
 - `cargo test -p solidcraft-cli --test serve` in CI (G2.4).
 - Stopping the VM 111 sim worker.
 - Persisting the session across deploys.
+
+**Post-goal deploy, and a failure I misread (2026-12-03):**
+- **Run 190860 (`ee3383eb`) went red.**
+  - What I believed: the build had stalled or failed.
+  - What actually happened: the detached build **succeeded** (`BUILD_EXIT:0` at 10:11:03 UTC). komodo-node's 4 GB of swap was exhausted during the thin-LTO compile, the Komodo terminal stopped answering, and my poller quit after 8 missed polls, so it never reached DeployStack.
+  - Prod was untouched; it kept serving `33b1ca46`.
+- **Fix (`0e802dde`):**
+  - The image build drops LTO and debug line tables, and uses 3 jobs.
+  - Missed polls no longer fail the step; only `BUILD_WAIT_S` ends the wait.
+- **Run 190871: success** (about 36 min, a full rebuild after the profile change). Live health `{"commit":"0e802dde…","ok":true}`.
+- After the deploy, I reopened `/designs/ac-demo-60x30x10-fillet2.sc` in the browser. `/api/v1/state` shows Box1 + Fillet1, with bounds 60 × 30 × 10.
