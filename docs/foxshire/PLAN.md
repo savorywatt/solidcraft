@@ -98,8 +98,8 @@ Builds use the pattern that already works for simple-cad (`scripts/ci/deploy-app
 
 ## G4: An agent-editing MVP (what #25041 already gives us)
 
-- [ ] G4.1 Run `serve` with `--api-url https://openrouter.ai/api/v1` and `--api-model` set to the DeepSeek Pro id. The key comes from env, from the Komodo secret `OPENROUTER_API_KEY`
-- [ ] G4.2 Pass AC3 with the stock agent. Record the baseline: how many turns, time, and failures
+- [x] G4.1 Run `serve` with `--api-url https://openrouter.ai/api/v1` and `--api-model` set to the DeepSeek Pro id. The key comes from env, from the Komodo secret `OPENROUTER_API_KEY`
+- [x] G4.2 Pass AC3 with the stock agent. Record the baseline: how many turns, time, and failures
 - [ ] G4.3 The user's selection rides into chat: check that the viewer sends the selected face's name, point and normal (AC4). If it doesn't, add it
 - [ ] G4.4 A Stop button that cancels the turn (the PR has turn cancellation; check it in the UI)
 
@@ -176,3 +176,24 @@ Order is by value per effort. Each item is one PR, and each item's eval cases la
   - The first browser chat reached OpenRouter, which answered "can only afford 106 tokens".
   - The account balance is **−$0.20** (credits $140, usage $140.20), and both keys share that account. Ross was notified (ntfy 200).
   - Also fixed: serve sent no `max_tokens`, so OpenRouter reserved 131072 tokens per call. It now caps at 16384 (`SOLIDCRAFT_API_MAX_TOKENS` overrides).
+
+### META GOAL: PASSED, 2026-12-03 (observed live through browser-mcp in Ross's Chrome)
+
+| # | Check | Evidence |
+|---|---|---|
+| 1 | Through Authentik, the viewer loads the foxshire build | Authentik session passed with no prompt; page title "SolidCraft Host Viewer". `curl https://cad.foxshirelabs.com/api/v1/health` → `{"commit":"33b1ca469b044ec6edce9dd779270554c3aaf419","ok":true,"version":"0.54.0"}` |
+| 2 | Chat: "make a 40x30x10 mm box, then fillet its top edges 2 mm" | Agent `api · deepseek/deepseek-v4-pro` (OpenRouter) called find_commands ×2, call_command ×2, measure. Timeline: Box1, Fillet1; 1 body, 1,160 tris. Screenshot: `evidence/ac2-box-fillet.jpg` |
+| 3 | Chat: "make it 60 mm long", confirmed by measurement | `/api/v1/state` gives Body1 bounds min [-30,-15,0], max [30,15,10] → **60 × 30 × 10 mm** (revision 4). Engine `assembly.mass_properties`: volume **17,848.55 mm³** (hand check: 18,000 − 0.858 × 180 mm of 2 mm fillet ≈ 17,845) and CoM z 4.96 mm. Screenshot: `evidence/ac3-60mm-after-edit.jpg` |
+| 4 | Reload keeps the model | After reload: same revision 4, same bounds, Body1 with 2 features; viewer unchanged. Screenshot: `evidence/ac4-after-reload.jpg` |
+| 5 | Deployed by Gitea Actions with no manual step | **Run 190848** (push of `33b1ca46` to `foxshire/main` → detached build on komodo-node → Komodo DeployStack `solidcraft` → health smoke check passed). All checks above ran against that build |
+
+- The design was saved to the volume as `/designs/ac-demo-60x30x10-fillet2.sc`, revision 5. The session lives in memory, so a redeploy starts empty: reopen the design with File → Open from Host Folder.
+- The OpenRouter balance was −$0.20 at the first attempt. Ross topped it up to $19.80, and the test then ran.
+
+**Follow-ups (outside this goal):**
+- PLAN AC1–AC9 and the G6 brain items.
+- A Gitea push mirror to GitHub.
+- A faster CI profile: a warm build takes 38 min.
+- `cargo test -p solidcraft-cli --test serve` in CI (G2.4).
+- Stopping the VM 111 sim worker.
+- Persisting the session across deploys.

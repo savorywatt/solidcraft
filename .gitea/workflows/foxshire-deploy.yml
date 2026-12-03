@@ -5,6 +5,8 @@ name: foxshire-deploy
 on:
   push:
     branches: [foxshire/main]
+    # Evidence/plan-only commits don't rebuild (a warm release build is ~38 min) or restart the live session.
+    paths-ignore: ['docs/foxshire/**']
   workflow_dispatch: {}
 
 env:
