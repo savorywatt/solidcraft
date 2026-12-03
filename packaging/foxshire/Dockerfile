@@ -6,8 +6,11 @@ ARG RUST_VERSION=1.99.1
 
 FROM rust:${RUST_VERSION}-slim-bookworm AS build
 ARG SOLIDCRAFT_BUILD_COMMIT=unknown
-ARG CARGO_BUILD_JOBS=4
-ENV SOLIDCRAFT_BUILD_COMMIT=${SOLIDCRAFT_BUILD_COMMIT} CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS}
+ARG CARGO_BUILD_JOBS=3
+# komodo-node is shared (Gitea, Authentik, Komodo periphery). Thin LTO plus line tables pushed it into full swap
+# (run 190860: 4 GB swap exhausted, periphery stopped answering). The server binary doesn't need them.
+ENV SOLIDCRAFT_BUILD_COMMIT=${SOLIDCRAFT_BUILD_COMMIT} CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS} \
+    CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_DEBUG=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
 RUN apt-get update \
  && apt-get install -y --no-install-recommends pkg-config ca-certificates \
  && rm -rf /var/lib/apt/lists/*

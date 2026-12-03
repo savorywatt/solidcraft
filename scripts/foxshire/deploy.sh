@@ -66,8 +66,9 @@ while :; do
     grep -qE 'BUILD_EXIT:[0-9]+' <<<"$OUT" && break
     echo "building… ${WAITED}s: $(grep -vE '^__KOMODO|tail -n 60' <<<"$OUT" | grep -v '^\s*$' | tail -1 | cut -c1-140)"
   else
-    MISSES=$((MISSES + 1)); echo "poll ${WAITED}s could not read the build log (miss $MISSES)"
-    [ "$MISSES" -ge 8 ] && { echo "::error::lost contact with $BUILD_SERVER for 8 polls"; exit 1; }
+    # A busy build host (swapping) can stop answering for many minutes while the detached build carries on
+    # (run 190860: the build finished OK after the poller had given up). Only BUILD_WAIT_S ends the wait.
+    MISSES=$((MISSES + 1)); echo "poll ${WAITED}s could not read the build log (miss $MISSES); the detached build keeps running"
   fi
   [ "$WAITED" -ge "$BUILD_WAIT_S" ] && { echo "::error::build still running after ${BUILD_WAIT_S}s ($LOG)"; exit 1; }
 done
