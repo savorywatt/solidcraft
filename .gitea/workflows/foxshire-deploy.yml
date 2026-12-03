@@ -1,0 +1,48 @@
+# Foxshire: push to foxshire/main → build the serve image ON komodo-node (detached) → Komodo DeployStack → smoke.
+# Gitea runs .gitea/workflows only, so upstream's .github/workflows never run here.
+name: foxshire-deploy
+
+on:
+  push:
+    branches: [foxshire/main]
+  workflow_dispatch: {}
+
+env:
+  OWNER: shireadmin
+  REPO: solidcraft
+  GIT_HOST: 100.89.157.127:3000
+  KOMODO_URL: http://100.77.255.41:9120
+  BUILD_SERVER: 6a30e0ae0a2509beeb3c25ad   # komodo-node
+  STACK: solidcraft
+
+concurrency:
+  group: foxshire-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Build on komodo-node (detached, from git over the tailnet), then redeploy
+        env:
+          KOMODO_API_KEY: ${{ secrets.KOMODO_API_KEY }}
+          KOMODO_API_SECRET: ${{ secrets.KOMODO_API_SECRET }}
+          GIT_USER: ${{ secrets.GIT_USER }}
+          GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          curl -fsS -o deploy.sh "http://${GIT_USER}:${GIT_TOKEN}@${GIT_HOST}/${OWNER}/${REPO}/raw/commit/${SHA}/scripts/foxshire/deploy.sh"
+          bash deploy.sh
+
+      - name: Smoke — live health reports this commit
+        run: |
+          set -e
+          for i in $(seq 1 40); do
+            body=$(curl -s https://cad.foxshirelabs.com/api/v1/health || true)
+            echo "attempt $i: $body"
+            if printf '%s' "$body" | grep -q "\"commit\":\"${{ github.sha }}\""; then exit 0; fi
+            sleep 6
+          done
+          echo "live health never reported ${{ github.sha }}"; exit 1
